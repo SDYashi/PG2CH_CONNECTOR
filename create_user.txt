@@ -1,0 +1,55 @@
+how to run this project
+
+cd /home/deepak/mybi_project/postgres2clickhouse__connector_webscripts
+python3.12 -m venv .venv
+source .venv/bin/activate
+pip install --upgrade pip
+pip install -r requirements.txt
+sudo supervisorctl restart pgch_web
+
+
+
+
+cd /home/deepak/mybi_project/postgres2clickhouse__connector_webscripts
+source .venv/bin/activate
+
+
+Create admin + superadmin manually
+
+python - <<'PY'
+from app import create_app, db
+from app.models import User
+
+app = create_app()
+with app.app_context():
+    def ensure_user(username, password, is_admin=True):
+        u = User.query.filter_by(username=username).one_or_none()
+        if not u:
+            u = User(username=username, is_admin=is_admin)
+            u.set_password(password)
+            db.session.add(u)
+            print(f"Created user: {username}")
+        else:
+            print(f"User exists: {username}")
+
+    ensure_user("admin", "admin123", True)
+    ensure_user("superadmin", "superadmin123", True)
+
+    db.session.commit()
+PY
+
+
+
+Reset password safely:
+
+python - <<'PY'
+from app import create_app, db
+from app.models import User
+
+app = create_app()
+with app.app_context():
+    u = User.query.filter_by(username="admin").one()
+    u.set_password("admin123")
+    db.session.commit()
+    print("Password reset for admin")
+PY

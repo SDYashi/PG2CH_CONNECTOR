@@ -1,0 +1,31 @@
+{% extends "layout.html" %}
+{% block content %}
+<h4>New Schedule - {{ conn.name }}</h4>
+<form method="post" class="card shadow-sm p-3">
+  {{ form.hidden_tag() }}
+  <div class="row g-3">
+    <div class="col-md-6">{{ form.name.label(class="form-label") }}{{ form.name(class="form-control") }}</div>
+    <div class="col-md-6 form-check mt-4">
+      {{ form.enabled(class="form-check-input") }} {{ form.enabled.label(class="form-check-label") }}
+    </div>
+
+    <div class="col-12"><hr></div>
+    <h6>Cron</h6>
+    <div class="col-md-2">{{ form.minute.label(class="form-label") }}{{ form.minute(class="form-control") }}</div>
+    <div class="col-md-2">{{ form.hour.label(class="form-label") }}{{ form.hour(class="form-control") }}</div>
+    <div class="col-md-2">{{ form.day_of_month.label(class="form-label") }}{{ form.day_of_month(class="form-control") }}</div>
+    <div class="col-md-2">{{ form.month.label(class="form-label") }}{{ form.month(class="form-control") }}</div>
+    <div class="col-md-2">{{ form.day_of_week.label(class="form-label") }}{{ form.day_of_week(class="form-control") }}</div>
+
+    <div class="col-12 form-check">
+      {{ form.run_enabled_tables_only(class="form-check-input") }} {{ form.run_enabled_tables_only.label(class="form-check-label") }}
+    </div>
+    <div class="col-md-4">{{ form.parallel_jobs.label(class="form-label") }}{{ form.parallel_jobs(class="form-control") }}</div>
+
+    <div class="col-12">
+      <button class="btn btn-primary">Save</button>
+      <a class="btn btn-secondary" href="{{ url_for('schedules.index', conn_id=conn.id) }}">Cancel</a>
+    </div>
+  </div>
+</form>
+{% endblock %}

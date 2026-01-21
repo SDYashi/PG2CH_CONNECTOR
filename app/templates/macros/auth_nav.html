@@ -1,0 +1,14 @@
+{% macro auth_nav() %}
+  {# Defensive: avoid crashing if `current_user` is not injected for any reason #}
+  {% if current_user is defined and current_user.is_authenticated %}
+    <div class="d-flex align-items-center gap-2">
+      <span class="badge bg-light text-dark">{{ current_user.username }}</span>
+      {% if current_user.is_admin %}
+        <span class="badge bg-danger">admin</span>
+      {% endif %}
+      <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('auth.logout') }}">Logout</a>
+    </div>
+  {% else %}
+    <a class="btn btn-primary btn-sm" href="{{ url_for('auth.login') }}">Login</a>
+  {% endif %}
+{% endmacro %}

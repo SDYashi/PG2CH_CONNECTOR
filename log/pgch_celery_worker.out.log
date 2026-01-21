@@ -1,0 +1,25 @@
+ 
+ -------------- pgch_worker@deepak-HP-Pro-Tower-400-G9-PCI-Desktop-PC v5.4.0 (opalescent)
+--- ***** ----- 
+-- ******* ---- Linux-6.14.0-37-generic-x86_64-with-glibc2.39 2026-01-21 13:17:32
+- *** --- * --- 
+- ** ---------- [config]
+- ** ---------- .> app:         pgch:0x74f18bc8b0b0
+- ** ---------- .> transport:   redis://127.0.0.1:6379/2
+- ** ---------- .> results:     redis://127.0.0.1:6379/3
+- *** --- * --- .> concurrency: 4 (prefork)
+-- ******* ---- .> task events: OFF (enable -E to monitor tasks in this worker)
+--- ***** ----- 
+ -------------- [queues]
+                .> celery           exchange=celery(direct) key=celery
+                
+
+[tasks]
+  . pgch.dispatch_run_queue
+  . pgch.finish_batch_run
+  . pgch.run_connection_batch
+  . pgch.run_connection_batch_parallel
+  . pgch.run_single_table
+  . pgch.tick_schedule_rules
+  . pgch.tick_table_schedules
+

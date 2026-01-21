@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>PG ? ClickHouse Connector</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+
+  <!-- Local Bootstrap CSS -->
+  <link href="{{ url_for('static', filename='bootstrap.min.css') }}" rel="stylesheet">
+<link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
+</head>
+{% from 'macros/auth_nav.html' import auth_nav %}
+<body>
+
+<div class="app-shell">
+
+  <!-- SIDEBAR -->
+  <aside class="app-sidebar text-white">
+    <div class="sidebar-brand">
+      <a href="{{ url_for('main.dashboard') }}" class="brand-link">
+        <span class="brand-dot"></span>
+        <div>
+          <div class="brand-title">PG?CH</div>
+          <div class="brand-sub">Connector</div>
+        </div>
+      </a>
+    </div>
+
+    <div class="sidebar-section">
+      <div class="sidebar-kicker">Operations</div>
+      <nav class="sidebar-nav">
+        <a class="sidebar-link {% if request.path=='/' %}active{% endif %}"
+           href="{{ url_for('main.dashboard') }}">Dashboard</a>
+
+        <a class="sidebar-link {% if request.path.startswith('/connections') %}active{% endif %}"
+           href="{{ url_for('connections.index') }}">Connections</a>
+
+        <a class="sidebar-link {% if request.path.startswith('/monitor') %}active{% endif %}"
+           href="{{ url_for('monitor.index') }}">Live Monitor</a>
+
+        <a class="sidebar-link {% if request.path.startswith('/queue') %}active{% endif %}"
+           href="{{ url_for('queue_view.index') }}">Run Queue</a>
+
+        <a class="sidebar-link {% if request.path.startswith('/validation') %}active{% endif %}"
+           href="{{ url_for('validation.index') }}">Validation</a>
+
+        <a class="sidebar-link {% if request.path.startswith('/query') %}active{% endif %}" href="{{ url_for('querytool.index') }}">Query Tool</a>
+        {% if current_user.is_authenticated %}
+        <a class="sidebar-link {% if request.path.startswith('/history') %}active{% endif %}" href="{{ url_for('history.index') }}">Action History</a>
+        {% endif %}
+        {% if current_user.is_authenticated and current_user.is_admin %}
+        <a class="sidebar-link {% if request.path.startswith('/users') %}active{% endif %}" href="{{ url_for('auth.users') }}">Users</a>
+        {% endif %}
+      </nav>
+
+      <div class="sidebar-tip">
+        Open a connection ? Tables ? Discover ? Enable All ? Batches
+      </div>
+    </div>
+
+    <div class="sidebar-footer">
+      <div class="small">Incremental sync enabled</div>
+    </div>
+  </aside>
+
+  <!-- MAIN -->
+  <main class="app-main">
+
+    <header class="app-topbar">
+      <button class="btn btn-outline-dark btn-sm d-lg-none"
+              data-bs-toggle="offcanvas" data-bs-target="#mobileSidebar">?</button>
+      <div class="fw-semibold">Control Panel</div>
+      <div class="ms-auto">
+        {{ auth_nav() }}
+      </div>
+      <div class="topbar-meta d-none d-md-block">
+        SQLite ClickHouse Observability
+      </div>
+    </header>
+
+    {# Flash messages #}
+    <div class="container-fluid mt-2">
+      {% with messages = get_flashed_messages(with_categories=True) %}
+        {% if messages %}
+          {% for category, message in messages %}
+            <div class="alert alert-{{ 'warning' if category=='message' else category }} alert-dismissible fade show shadow-sm" role="alert">
+              {{ message }}
+              <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
+          {% endfor %}
+        {% endif %}
+      {% endwith %}
+    </div>
+
+    <section class="app-content container-fluid">
+      {% block content %}{% endblock %}
+    </section>
+
+  </main>
+</div>
+
+<!-- ? LOCAL Bootstrap JS -->
+<script src="{{ url_for('static', filename='js/bootstrap.bundle.min.js') }}"></script>
+<script src="{{ url_for('static', filename='app.js') }}"></script>
+<script src="{{ url_for('static', filename='js/sortable.js') }}"></script>
+</body>
+</html>

@@ -1,0 +1,18 @@
+[2026-01-21 13:17:21 +0530] [3174936] [INFO] Starting gunicorn 22.0.0
+[2026-01-21 13:17:21 +0530] [3174936] [INFO] Listening at: http://0.0.0.0:8001 (3174936)
+[2026-01-21 13:17:21 +0530] [3174936] [INFO] Using worker: gthread
+[2026-01-21 13:17:21 +0530] [3174937] [INFO] Booting worker with pid: 3174937
+[2026-01-21 13:17:21 +0530] [3174938] [INFO] Booting worker with pid: 3174938
+Failed to connect to 10.98.7.221:9000
+Traceback (most recent call last):
+  File "/home/deepak/mybi_project/postgres2clickhouse__connector_webscripts/.venv/lib/python3.12/site-packages/clickhouse_driver/connection.py", line 399, in connect
+    return self._init_connection(host, port)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/deepak/mybi_project/postgres2clickhouse__connector_webscripts/.venv/lib/python3.12/site-packages/clickhouse_driver/connection.py", line 329, in _init_connection
+    self.socket = self._create_socket(host, port)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/deepak/mybi_project/postgres2clickhouse__connector_webscripts/.venv/lib/python3.12/site-packages/clickhouse_driver/connection.py", line 301, in _create_socket
+    raise err
+  File "/home/deepak/mybi_project/postgres2clickhouse__connector_webscripts/.venv/lib/python3.12/site-packages/clickhouse_driver/connection.py", line 292, in _create_socket
+    sock.connect(sa)
+ConnectionRefusedError: [Errno 111] Connection refused

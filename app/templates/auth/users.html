@@ -1,0 +1,40 @@
+{% extends "layout.html" %}
+{% block content %}
+<div class="container-fluid">
+  <div class="d-flex align-items-center justify-content-between mb-3">
+    <h4 class="mb-0">Users</h4>
+    <a class="btn btn-sm btn-primary" href="{{ url_for('auth.user_new') }}">+ Add User</a>
+  </div>
+
+  <div class="card shadow-sm">
+    <div class="table-responsive">
+      <table class="table table-sm align-middle mb-0 js-sortable">
+        <thead class="table-light">
+          <tr>
+            <th style="width:60px" data-nosort="true">S.No</th>
+            <th>Username</th>
+            <th>Role</th>
+            <th>Created</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for u in users %}
+          <tr>
+            <td data-serial="true" class="text-muted small">{{ loop.index }}</td>
+            <td>{{ u.username }}</td>
+            <td>
+              {% if u.is_admin %}
+                <span class="badge bg-danger">admin</span>
+              {% else %}
+                <span class="badge bg-secondary">user</span>
+              {% endif %}
+            </td>
+            <td class="text-muted">{{ u.created_at }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

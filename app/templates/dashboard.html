@@ -1,0 +1,243 @@
+{% extends "layout.html" %}
+{% block content %}
+
+{# ---------------- KPI COUNTS ---------------- #}
+{% set ns = namespace(enabled=0, running=0, failed=0) %}
+{% for cfg, st in rows %}
+  {% if cfg and cfg.enabled %}
+    {% set ns.enabled = ns.enabled + 1 %}
+  {% endif %}
+  {% if st and st.sync_status == "RUNNING" %}
+    {% set ns.running = ns.running + 1 %}
+  {% endif %}
+  {% if st and st.sync_status == "FAILED" %}
+    {% set ns.failed = ns.failed + 1 %}
+  {% endif %}
+{% endfor %}
+
+<!-- ================= KPI ROW ================= -->
+<div class="row g-3 mb-4">
+
+  <div class="col-sm-6 col-xl-3">
+    <div class="card shadow-sm border-0 text-center h-100">
+      <div class="card-body">
+        <div class="text-muted small fw-semibold mb-1">Connections</div>
+        <h3 class="fw-bold text-primary mb-0" id="kpiConnections">{{ conns | length }}</h3>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-sm-6 col-xl-3">
+    <div class="card shadow-sm border-0 text-center h-100">
+      <div class="card-body">
+        <div class="text-muted small fw-semibold mb-1">Enabled Tables</div>
+        <h3 class="fw-bold text-success mb-0" id="kpiEnabled">{{ ns.enabled }}</h3>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-sm-6 col-xl-3">
+    <div class="card shadow-sm border-0 text-center h-100">
+      <div class="card-body">
+        <div class="text-muted small fw-semibold mb-1">Running</div>
+        <h3 class="fw-bold text-warning mb-0" id="kpiRunning">{{ ns.running }}</h3>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-sm-6 col-xl-3">
+    <div class="card shadow-sm border-0 text-center h-100">
+      <div class="card-body">
+        <div class="text-muted small fw-semibold mb-1">Failed</div>
+        <h3 class="fw-bold text-danger mb-0" id="kpiFailed">{{ ns.failed }}</h3>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- ================= FILTER BAR ================= -->
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+  <div class="btn-group btn-group-sm">
+    <button class="btn btn-outline-secondary active js-filter" data-filter="ALL">All</button>
+    <button class="btn btn-outline-success js-filter" data-filter="SUCCESS">Success</button>
+    <button class="btn btn-outline-warning js-filter" data-filter="RUNNING">Running</button>
+    <button class="btn btn-outline-danger js-filter" data-filter="FAILED">Failed</button>
+  </div>
+
+  <div class="small text-muted">
+    Showing <span id="visibleCount">0</span> / <span id="totalCount">0</span>
+  </div>
+</div>
+
+<!-- ================= MAIN TABLE ================= -->
+<div class="card shadow-sm border-0">
+  <div class="table-responsive">
+    <table class="table table-sm table-hover align-middle mb-0 js-sortable">
+      <thead class="table-light">
+        <tr>
+          <th style="width:60px" data-nosort="true">S.No</th>
+          <th>Table</th>
+          <th>Status</th>
+          <th style="width: 160px">Progress</th>
+          <th>Last ID</th>
+          <th>Inserted</th>
+          <th>Last Sync</th>
+          <th class="text-end" style="width: 120px">Details</th>
+        </tr>
+      </thead>
+      <tbody id="syncTableBody">
+
+      {% for cfg, st in rows %}
+        {% set status = (st.sync_status if st else 'NA') %}
+        <tr class="sync-row" data-status="{{ status }}" data-table-id="{{ cfg.id }}">
+          <td data-serial="true" class="text-muted small">{{ loop.index }}</td>
+          <td class="fw-semibold">
+            {{ cfg.schema_name }}.{{ cfg.table_name }}
+          </td>
+
+          <td class="js-status">
+            {% if status == "SUCCESS" %}
+              <span class="badge bg-success-subtle text-success border">SUCCESS</span>
+            {% elif status == "RUNNING" %}
+              <span class="badge bg-warning-subtle text-warning border">RUNNING</span>
+            {% elif status == "FAILED" %}
+              <span class="badge bg-danger-subtle text-danger border">FAILED</span>
+            {% else %}
+              <span class="badge bg-secondary-subtle text-secondary border">N/A</span>
+            {% endif %}
+          </td>
+
+          <td>
+            <div class="progress" style="height: 8px">
+              <div class="progress-bar js-progress" role="progressbar" style="width: 0%" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100"></div>
+            </div>
+            <div class="small text-muted mt-1 js-progress-msg" style="min-height: 16px"></div>
+          </td>
+
+          <td class="text-muted">{{ st.last_remote_id if st else 0 }}</td>
+          <td class="text-muted">{{ st.inserted_rows_last_run if st else 0 }}</td>
+          <td class="text-muted">{{ st.last_sync_ended if st else '' }}</td>
+
+          <td class="text-end">
+            <a class="btn btn-outline-dark btn-sm" href="{{ url_for('tables.index', conn_id=cfg.connection_id) }}">Open</a>
+          </td>
+        </tr>
+      {% endfor %}
+
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ================= FILTER SCRIPT ================= -->
+<script>
+(function () {
+  const rows = Array.from(document.querySelectorAll(".sync-row"));
+  const buttons = document.querySelectorAll(".js-filter");
+  const visibleEl = document.getElementById("visibleCount");
+  const totalEl = document.getElementById("totalCount");
+
+  totalEl.textContent = rows.length;
+
+  function applyFilter(filter) {
+    let visible = 0;
+    rows.forEach(row => {
+      const status = row.dataset.status;
+      const show = filter === "ALL" || status === filter;
+      row.style.display = show ? "" : "none";
+      if (show) visible++;
+    });
+    visibleEl.textContent = visible;
+  }
+
+  buttons.forEach(btn => {
+    btn.addEventListener("click", () => {
+      buttons.forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      applyFilter(btn.dataset.filter);
+    });
+  });
+
+  // --- Live polling: statuses + progress + KPI badges ---
+  async function refresh() {
+    try {
+      const res = await fetch('/api/dashboard/tables?limit=200');
+      const data = await res.json();
+      if (!data || !data.ok) return;
+
+      // KPI cards
+      if (data.kpis) {
+        const elEnabled = document.getElementById('kpiEnabled');
+        const elRunning = document.getElementById('kpiRunning');
+        const elFailed = document.getElementById('kpiFailed');
+        if (elEnabled) elEnabled.textContent = String(data.kpis.enabled ?? elEnabled.textContent);
+        if (elRunning) elRunning.textContent = String(data.kpis.running ?? elRunning.textContent);
+        if (elFailed) elFailed.textContent = String(data.kpis.failed ?? elFailed.textContent);
+      }
+
+      const byId = {};
+      (data.tables || []).forEach(t => { byId[String(t.table_config_id)] = t; });
+
+      rows.forEach(row => {
+        const id = row.dataset.tableId;
+        const t = byId[String(id)];
+        if (!t) return;
+
+        // status badge
+        const newStatus = t.sync_status || 'NA';
+        row.dataset.status = newStatus;
+        const stCell = row.querySelector('.js-status');
+        if (stCell) {
+          let html = '<span class="badge bg-secondary-subtle text-secondary border">N/A</span>';
+          if (newStatus === 'SUCCESS') html = '<span class="badge bg-success-subtle text-success border">SUCCESS</span>';
+          if (newStatus === 'RUNNING') html = '<span class="badge bg-warning-subtle text-warning border">RUNNING</span>';
+          if (newStatus === 'FAILED') html = '<span class="badge bg-danger-subtle text-danger border">FAILED</span>';
+          stCell.innerHTML = html;
+        }
+
+        // progress
+        const bar = row.querySelector('.js-progress');
+        const msg = row.querySelector('.js-progress-msg');
+        const task = t.task;
+        if (task && (task.state === 'PROGRESS' || task.state === 'STARTED' || task.state === 'RECEIVED' || task.state === 'PENDING')) {
+          const pct = Math.max(0, Math.min(100, parseInt(task.progress || 0)));
+          if (bar) {
+            bar.style.width = pct + '%';
+            bar.setAttribute('aria-valuenow', String(pct));
+          }
+          if (msg) msg.textContent = (task.message || task.state || '').toString().slice(0, 160);
+        } else {
+          if (bar) {
+            bar.style.width = '0%';
+            bar.setAttribute('aria-valuenow', '0');
+          }
+          if (msg) msg.textContent = '';
+        }
+
+        // numeric columns
+        const tds = row.querySelectorAll('td');
+        // Columns: sno, table, status, progress, lastid, inserted, lastsync, actions
+        if (tds && tds.length >= 8) {
+          tds[4].textContent = t.last_remote_id ?? '0';
+          tds[5].textContent = t.inserted_rows_last_run ?? '0';
+          tds[6].textContent = t.last_sync_ended ?? '';
+        }
+      });
+
+      applyFilter(document.querySelector('.js-filter.active')?.dataset.filter || 'ALL');
+    } catch (e) {
+      // silent
+    }
+  }
+
+  applyFilter('ALL');
+  setInterval(refresh, 3000);
+  refresh();
+
+  // Enable sorting (and keep S.No stable by re-numbering after sorts)
+  if (window.initSortableTables) window.initSortableTables();
+})();
+</script>
+
+{% endblock %}

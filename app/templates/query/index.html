@@ -1,0 +1,62 @@
+{% extends "layout.html" %}
+{% block content %}
+<div class="container-fluid">
+  <div class="row g-3">
+    <div class="col-lg-6">
+      <div class="card shadow-sm">
+        <div class="card-body">
+          <h5 class="mb-3">ClickHouse Query Tool</h5>
+          <form method="post">
+            {{ form.hidden_tag() }}
+            <div class="mb-2">
+              {{ form.connection_id.label(class="form-label") }}
+              {{ form.connection_id(class="form-control", placeholder="1") }}
+              <div class="form-text">Use the Connection ID from Connections page.</div>
+            </div>
+            <div class="mb-2">
+              {{ form.query.label(class="form-label") }}
+              {{ form.query(class="form-control", rows="10", placeholder="SELECT * FROM ...") }}
+            </div>
+            <div class="mb-3">
+              {{ form.limit.label(class="form-label") }}
+              {{ form.limit(class="form-control", placeholder="1000") }}
+            </div>
+            <div class="d-flex gap-2">
+              <button class="btn btn-primary" type="submit">Run</button>
+              <button class="btn btn-outline-success" formaction="{{ url_for('querytool.export') }}" formmethod="post">Export Excel</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-lg-6">
+      <div class="card shadow-sm">
+        <div class="card-body">
+          <h5 class="mb-3">Preview</h5>
+          {% if preview %}
+            <div class="text-muted small mb-2">Showing first {{ preview.rows|length }} rows (total fetched: {{ preview.total }})</div>
+            <div class="table-responsive" style="max-height:520px; overflow:auto;">
+              <table class="table table-sm table-striped js-sortable">
+                <thead>
+                  <tr>
+                    <th style="width:60px" data-nosort="true">S.No</th>
+                    {% for c in preview.cols %}<th>{{ c }}</th>{% endfor %}
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for r in preview.rows %}
+                    <tr><td data-serial="true" class="text-muted small">{{ loop.index }}</td>{% for v in r %}<td>{{ v }}</td>{% endfor %}</tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          {% else %}
+            <div class="text-muted">Run a query to see results here.</div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

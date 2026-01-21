@@ -1,0 +1,185 @@
+{% extends "layout.html" %}
+{% block content %}
+{# Prefer explicit job_id in URL, otherwise use the current active task for this connection (run-queue mode) #}
+{% set job_id = request.args.get('job_id') or active_job_id %}
+<div class="d-flex justify-content-between align-items-center mb-2">
+  <div>
+    <h4 class="mb-0">Batches - {{ conn.name }}</h4>
+    <div class="text-muted small">Run now (threads) or use Scheduler via worker.</div>
+  </div>
+  <a class="btn btn-outline-primary" href="{{ url_for('tables.index', conn_id=conn.id) }}">Back to tables</a>
+</div>
+
+<div class="card shadow-sm mb-3">
+  <div class="card-header d-flex justify-content-between align-items-center">
+    <span>Quick Night Batch Schedule</span>
+    <a class="btn btn-outline-dark btn-sm" href="{{ url_for('schedules.bulk_new', conn_id=conn.id) }}">Advanced (multi-table)</a>
+  </div>
+  <div class="card-body">
+    <form method="post" action="{{ url_for('schedules.bulk_create_schedules', conn_id=conn.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="row g-2">
+        <div class="col-lg-3">
+          <label class="form-label">Mode</label>
+          <select class="form-select" name="mode">
+            <option value="incremental" selected>incremental</option>
+            <option value="initial">initial</option>
+            <option value="cdc">cdc</option>
+          </select>
+        </div>
+        <div class="col-lg-4">
+          <label class="form-label">Cron</label>
+          <input class="form-control" name="cron_expr" value="30 1 * * *">
+          <div class="form-text">Use <code>*/10 0-5 * * *</code> for 12AM–6AM window.</div>
+        </div>
+        <div class="col-lg-5">
+          <label class="form-label">Select Tables</label>
+          <select class="form-select" name="table_ids" multiple size="6">
+            {% for t in enabled_tables %}
+              <option value="{{ t.id }}">{{ t.schema_name }}.{{ t.table_name }}</option>
+            {% endfor %}
+          </select>
+          <div class="form-text">Hold Ctrl/Command for multi-select.</div>
+        </div>
+      </div>
+      <div class="mt-3">
+        <button class="btn btn-dark">Create/Update Schedules</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+{% if job_id %}
+<div class="card shadow-sm mb-3">
+  <div class="card-header d-flex justify-content-between align-items-center">
+    <span>Live Progress</span>
+    <div class="d-flex align-items-center gap-2">
+      <span class="badge bg-dark" id="jobStatus">queued</span>
+      <form method="post" action="{{ url_for('batches.stop', task_id=job_id) }}" onsubmit="return confirm('Stop this batch job?');">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="btn btn-sm btn-outline-danger">Stop Batch</button>
+      </form>
+    </div>
+  </div>
+  <div class="card-body">
+    <div class="small text-muted mb-2">Job ID: <code>{{ job_id }}</code></div>
+    <div class="progress mb-2" style="height: 18px;">
+      <div class="progress-bar" role="progressbar" style="width:0%" id="jobBar">0%</div>
+    </div>
+    <div class="small" id="jobMsg">Starting…</div>
+    <div class="small text-danger mt-2" id="jobErr" style="display:none;"></div>
+  </div>
+</div>
+
+<script>
+(async function(){
+  const jobId = "{{ job_id }}";
+  const bar = document.getElementById("jobBar");
+  const msg = document.getElementById("jobMsg");
+  const st = document.getElementById("jobStatus");
+  const err = document.getElementById("jobErr");
+
+  async function tick(){
+    const res = await fetch(`/api/jobs/${jobId}`);
+    const data = await res.json();
+    if(!data.ok){ msg.textContent = "Job not found"; return; }
+    st.textContent = (data.state || 'UNKNOWN');
+    const p = Number(data.progress || 0);
+    bar.style.width = p + "%";
+    bar.textContent = p + "%";
+    msg.textContent = data.message || "";
+    if((data.state || '').toLowerCase() === "failure"){
+      err.style.display = "block";
+      err.textContent = data.error || "failed";
+      return;
+    }
+    if(["SUCCESS","FAILURE","REVOKED"].includes((data.state||"").toUpperCase())){ return; }
+    setTimeout(tick, 1500);
+  }
+  tick();
+})();
+</script>
+{% endif %}
+
+{# If run-queue is enabled, show a stop/clear button even when no active job is visible yet #}
+{% if not job_id and (queued_len|int) > 0 %}
+<div class="alert alert-warning d-flex justify-content-between align-items-center mb-3">
+  <div>
+    <strong>Queued batch items:</strong> {{ queued_len }}
+    <div class="small text-muted">A dispatcher will start these soon. You can stop/clear them now.</div>
+  </div>
+  <form method="post" action="{{ url_for('batches.stop_batch', conn_id=conn.id) }}" onsubmit="return confirm('Stop/clear pending batch queue for this connection?');">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="clear_queue" value="1">
+    <button class="btn btn-outline-danger">Stop / Clear Queue</button>
+  </form>
+</div>
+{% endif %}
+
+<div class="row g-3">
+  <div class="col-lg-4">
+    <div class="card shadow-sm">
+      <div class="card-header">Run Now</div>
+      <div class="card-body">
+        <form method="post" action="{{ url_for('batches.run', conn_id=conn.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="mb-2">
+            <label class="form-label">Scope</label>
+            <select class="form-select" name="only_enabled">
+              <option value="1" selected>Enabled tables only</option>
+              <option value="0">All tables</option>
+            </select>
+          </div>
+          <button class="btn btn-primary w-100">Start Batch</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-8">
+    <div class="card shadow-sm">
+      <div class="card-header">History</div>
+      <div class="table-responsive">
+        <table class="table table-sm mb-0 js-sortable">
+          <thead class="table-dark">
+            <tr><th style="width:60px" data-nosort="true">S.No</th><th>ID</th><th>Type</th><th>Status</th><th>Started</th><th>Ended</th><th>Summary</th><th class="text-end">Action</th></tr>
+          </thead>
+          <tbody>
+            {% for r in last_runs %}
+            <tr>
+              <td data-serial="true" class="text-muted small">{{ loop.index }}</td>
+              <td>{{ r.id }}</td>
+              <td>{{ r.run_type }}</td>
+              <td><span class="badge {% if r.status=='SUCCESS' %}bg-success{% elif r.status=='PARTIAL' %}bg-warning{% else %}bg-danger{% endif %}">{{ r.status }}</span></td>
+              <td class="small">{{ r.started_at }}</td>
+              <td class="small">{{ r.ended_at or '' }}</td>
+              <td class="small">{{ r.summary or '' }}</td>
+              <td class="text-end">
+                {% if r.status in ['RUNNING', 'QUEUED', 'STARTED', 'PROGRESS'] %}
+                  {% if r.job_id %}
+                    <form method="post" action="{{ url_for('batches.stop_run', run_id=r.id) }}" class="d-inline" onsubmit="return confirm('Stop this running batch?');">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                      <button class="btn btn-sm btn-outline-danger">Stop</button>
+                    </form>
+                  {% else %}
+                    <form method="post" action="{{ url_for('batches.stop_batch', conn_id=conn.id) }}" class="d-inline" onsubmit="return confirm('Stop the current batch for this connection?');">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                      <input type="hidden" name="clear_queue" value="1">
+                      <button class="btn btn-sm btn-outline-danger">Stop</button>
+                    </form>
+                  {% endif %}
+                {% else %}
+                  <span class="text-muted small">-</span>
+                {% endif %}
+              </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="8" class="text-muted">No history yet</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

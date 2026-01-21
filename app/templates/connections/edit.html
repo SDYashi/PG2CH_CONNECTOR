@@ -1,0 +1,60 @@
+{% extends "layout.html" %}
+{% block content %}
+<h4>Add Connection</h4>
+<form method="post" class="card shadow-sm p-3">
+  {{ form.hidden_tag() }}
+  <div class="row g-3">
+    <div class="col-md-4">{{ form.name.label(class="form-label") }}{{ form.name(class="form-control") }}</div>
+
+    <div class="col-12"><hr></div>
+    <h6>Postgres</h6>
+    <div class="col-md-4">{{ form.pg_host.label(class="form-label") }}{{ form.pg_host(class="form-control") }}</div>
+    <div class="col-md-2">{{ form.pg_port.label(class="form-label") }}{{ form.pg_port(class="form-control") }}</div>
+    <div class="col-md-3">{{ form.pg_user.label(class="form-label") }}{{ form.pg_user(class="form-control") }}</div>
+    <div class="col-md-3">{{ form.pg_password.label(class="form-label") }}{{ form.pg_password(class="form-control") }}</div>
+    <div class="col-md-3">{{ form.pg_db.label(class="form-label") }}{{ form.pg_db(class="form-control") }}</div>
+    <div class="col-md-9">{{ form.pg_schemas.label(class="form-label") }}{{ form.pg_schemas(class="form-control") }}</div>
+    <div class="col-12">{{ form.pg_tables.label(class="form-label") }}{{ form.pg_tables(class="form-control", rows="4", placeholder="public.table1\nschema2.table2") }}</div>
+
+    <div class="col-12"><hr></div>
+    <h6>ClickHouse</h6>
+    <div class="col-md-4">{{ form.ch_host.label(class="form-label") }}{{ form.ch_host(class="form-control") }}</div>
+    <div class="col-md-2">{{ form.ch_port.label(class="form-label") }}{{ form.ch_port(class="form-control") }}</div>
+    <div class="col-md-3">{{ form.ch_user.label(class="form-label") }}{{ form.ch_user(class="form-control") }}</div>
+    <div class="col-md-3">{{ form.ch_password.label(class="form-label") }}{{ form.ch_password(class="form-control") }}</div>
+
+    <div class="col-md-3">{{ form.ch_db_mode.label(class="form-label") }}{{ form.ch_db_mode(class="form-select") }}</div>
+    <div class="col-md-3">{{ form.ch_database_name.label(class="form-label") }}{{ form.ch_database_name(class="form-control") }}</div>
+    <div class="col-md-3">{{ form.ch_db_prefix.label(class="form-label") }}{{ form.ch_db_prefix(class="form-control") }}</div>
+    <div class="col-md-3">{{ form.ch_db_table_prefix.label(class="form-label") }}{{ form.ch_db_table_prefix(class="form-control") }}</div>
+
+    <div class="col-12"><hr></div>
+    <h6>Sync Settings</h6>
+    <div class="col-md-3">{{ form.batch_size.label(class="form-label") }}{{ form.batch_size(class="form-control") }}</div>
+    <div class="col-md-3">{{ form.parallel_jobs.label(class="form-label") }}{{ form.parallel_jobs(class="form-control") }}</div>
+    <div class="col-md-2">{{ form.retry_count.label(class="form-label") }}{{ form.retry_count(class="form-control") }}</div>
+    <div class="col-md-2">{{ form.retry_sleep.label(class="form-label") }}{{ form.retry_sleep(class="form-control") }}</div>
+    <div class="col-md-2">{{ form.ch_engine.label(class="form-label") }}{{ form.ch_engine(class="form-control") }}</div>
+    <div class="col-md-4">{{ form.ch_order_by.label(class="form-label") }}{{ form.ch_order_by(class="form-control") }}</div>
+
+    <div class="col-12 d-flex gap-4">
+      <div class="form-check">{{ form.initial_delete(class="form-check-input") }}{{ form.initial_delete.label(class="form-check-label") }}</div>
+      <div class="form-check">{{ form.delete_wait(class="form-check-input") }}{{ form.delete_wait.label(class="form-check-label") }}</div>
+      <div class="form-check">{{ form.dry_run(class="form-check-input") }}{{ form.dry_run.label(class="form-check-label") }}</div>
+    </div>
+
+    <div class="col-12"><hr></div>
+    <h6>Update/Delete Propagation</h6>
+    <div class="col-12 form-check">
+      {{ form.apply_ud_log(class="form-check-input") }}
+      {{ form.apply_ud_log.label(class="form-check-label") }}
+    </div>
+    <div class="col-12">{{ form.ud_log_table.label(class="form-label") }}{{ form.ud_log_table(class="form-control") }}</div>
+
+    <div class="col-12">
+      <button class="btn btn-primary">Update</button>
+      <a class="btn btn-secondary" href="{{ url_for('connections.index') }}">Cancel</a>
+    </div>
+  </div>
+</form>
+{% endblock %}

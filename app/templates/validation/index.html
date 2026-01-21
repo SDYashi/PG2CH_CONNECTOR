@@ -1,0 +1,250 @@
+{% extends "layout.html" %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <div>
+    <h4 class="mb-0">Validation</h4>
+    <div class="text-muted small">Configuration checks to prevent failed night batches</div>
+  </div>
+  <form class="d-flex gap-2" method="get" action="{{ url_for('validation.index') }}">
+    <select class="form-select form-select-sm" name="conn_id" style="max-width:260px">
+      <option value="">All connections</option>
+      {% for c in conns %}
+        <option value="{{ c.id }}" {% if conn_id==c.id %}selected{% endif %}>{{ c.name }}</option>
+      {% endfor %}
+    </select>
+    <button class="btn btn-sm btn-outline-dark">Filter</button>
+  </form>
+</div>
+
+<div class="card shadow-sm">
+  <div class="card-header d-flex justify-content-between align-items-center">
+    <span>Detected Issues</span>
+    <span class="small text-muted">{{ issues|length }} issue(s)</span>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-sm mb-0 align-middle js-sortable">
+      <thead class="table-light">
+        <tr>
+          <th style="width:60px" data-nosort="true">S.No</th>
+          <th>Severity</th>
+          <th>Message</th>
+          <th>Details</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for sev, cid, msg, details in issues %}
+          <tr>
+            <td data-serial="true" class="text-muted small">{{ loop.index }}</td>
+            <td>
+              {% if sev == 'danger' %}<span class="badge bg-danger">danger</span>{% endif %}
+              {% if sev == 'warning' %}<span class="badge bg-warning text-dark">warning</span>{% endif %}
+              {% if sev == 'info' %}<span class="badge bg-info text-dark">info</span>{% endif %}
+            </td>
+            <td class="fw-semibold">{{ msg }}</td>
+            <td class="small text-muted">{{ details }}</td>
+            <td class="small text-muted">—</td>
+          </tr>
+        {% endfor %}
+        {% if issues|length == 0 %}
+          <tr><td colspan="5" class="text-muted small p-3">No issues found ✅</td></tr>
+        {% endif %}
+      </tbody>
+    </table>
+  </div>
+  <div class="card-footer small text-muted">
+    Recommended: fix all <span class="badge bg-danger">danger</span> issues before enabling nightly schedules.
+  </div>
+</div>
+
+<div class="card shadow-sm mt-4">
+  <div class="card-header d-flex justify-content-between align-items-center">
+    <div>
+      <div class="fw-semibold">Data Validation (Row Counts)</div>
+      <div class="small text-muted">Instantly compare row counts between remote Postgres and ClickHouse (Asia/Kolkata time).</div>
+    </div>
+    <div class="d-flex gap-2">
+      <button id="btnValidateAll" class="btn btn-sm btn-dark" {% if not conn_id %}disabled title="Select a connection first"{% endif %}>Validate All Tables</button>
+      <button id="btnClear" class="btn btn-sm btn-outline-secondary">Clear</button>
+    </div>
+  </div>
+  <div class="card-body">
+    {% if not conn_id %}
+      <div class="alert alert-info mb-0">Select a connection from the top-right filter to run count validation.</div>
+    {% else %}
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <div class="small text-muted">Last checked: <span id="checkedAt">—</span></div>
+        <div class="small">
+          <span class="badge bg-success" id="okBadge" style="display:none">All matched</span>
+          <span class="badge bg-danger" id="badBadge" style="display:none">Mismatches found</span>
+        </div>
+      </div>
+
+      <div class="table-responsive" style="max-height:520px; overflow:auto;">
+        <table class="table table-sm align-middle mb-0 js-sortable" id="valTable">
+          <thead class="table-light" style="position: sticky; top: 0; z-index: 1;">
+            <tr>
+              <th style="width:60px" data-nosort="true">S.No</th>
+              <th>Table</th>
+              <th>PG Count</th>
+              <th>CH Count</th>
+              <th>Status</th>
+              <th class="text-end">Action</th>
+            </tr>
+          </thead>
+          <tbody id="valTbody">
+            <tr><td colspan="6" class="text-muted small p-3">Loading latest saved validation…</td></tr>
+          </tbody>
+        </table>
+      </div>
+    {% endif %}
+  </div>
+</div>
+
+{% if conn_id %}
+<script>
+const connId = {{ conn_id }};
+
+function badge(match){
+  return match ? '<span class="badge bg-success">MATCH</span>' : '<span class="badge bg-danger">MISMATCH</span>';
+}
+
+function num(v){
+  if (v === null || v === undefined) return '—';
+  return v.toString();
+}
+
+async function validateAll(){
+  const btn = document.getElementById('btnValidateAll');
+  const tbody = document.getElementById('valTbody');
+  btn.disabled = true;
+  tbody.innerHTML = '<tr><td colspan="6" class="text-muted small p-3">Loading…</td></tr>';
+  try{
+    const res = await fetch(`/api/validate/connection/${connId}`);
+    const data = await res.json();
+    if (!data.ok) throw new Error(data.error || 'Validation failed');
+
+    document.getElementById('checkedAt').innerText = data.checked_at || '—';
+
+    let anyMismatch = false;
+    const rows = (data.results || []).map((r, idx) => {
+      const tableLabel = `${r.schema}.${r.table}`;
+      if (!r.ok) {
+        anyMismatch = true;
+        return `
+          <tr class="table-danger">
+            <td data-serial="true" class="text-muted small">${idx+1}</td>
+            <td class="fw-semibold">${tableLabel}</td>
+            <td colspan="2" class="small text-muted">—</td>
+            <td class="small text-danger">${r.error || 'error'}</td>
+            <td class="text-end">
+              <button class="btn btn-outline-dark btn-sm" onclick="validateOne(${r.table_config_id})">Validate</button>
+            </td>
+          </tr>`;
+      }
+      const match = !!r.match;
+      if (!match) anyMismatch = true;
+      return `
+        <tr class="${match ? 'table-success' : 'table-danger'}">
+          <td data-serial="true" class="text-muted small">${idx+1}</td>
+          <td class="fw-semibold">${tableLabel}</td>
+          <td>${num(r.pg_count)}</td>
+          <td>${num(r.ch_count)}</td>
+          <td>${badge(match)}</td>
+          <td class="text-end">
+            <button class="btn btn-outline-dark btn-sm" onclick="validateOne(${r.table_config_id})">Validate</button>
+          </td>
+        </tr>`;
+    }).join('');
+    tbody.innerHTML = rows || '<tr><td colspan="6" class="text-muted small p-3">No tables found.</td></tr>';
+
+    // Re-init sorting after dynamic row render.
+    if (window.initSortableTables) window.initSortableTables();
+
+    document.getElementById('okBadge').style.display = anyMismatch ? 'none' : '';
+    document.getElementById('badBadge').style.display = anyMismatch ? '' : 'none';
+
+  }catch(e){
+    tbody.innerHTML = `<tr><td colspan="6" class="text-danger small p-3">${e.message}</td></tr>`;
+  }finally{
+    btn.disabled = false;
+  }
+}
+
+async function loadCached(){
+  const tbody = document.getElementById('valTbody');
+  tbody.innerHTML = '<tr><td colspan="6" class="text-muted small p-3">Loading saved validation…</td></tr>';
+  try{
+    const res = await fetch(`/api/validate/cache/connection/${connId}`);
+    const data = await res.json();
+    if (!data.ok) throw new Error(data.error || 'Failed to load cached validation');
+
+    document.getElementById('checkedAt').innerText = data.checked_at || '—';
+
+    let anyMismatch = false;
+    const rows = (data.results || []).map((r, idx) => {
+      const tableLabel = `${r.schema}.${r.table}`;
+      if (!r.ok) {
+        anyMismatch = true;
+        return `
+          <tr class="table-danger">
+            <td data-serial="true" class="text-muted small">${idx+1}</td>
+            <td class="fw-semibold">${tableLabel}</td>
+            <td colspan="2" class="small text-muted">—</td>
+            <td class="small text-danger">${r.error || 'error'}</td>
+            <td class="text-end">
+              <button class="btn btn-outline-dark btn-sm" onclick="validateOne(${r.table_config_id})">Validate</button>
+            </td>
+          </tr>`;
+      }
+      const match = !!r.match;
+      if (!match) anyMismatch = true;
+      return `
+        <tr class="${match ? 'table-success' : 'table-danger'}">
+          <td data-serial="true" class="text-muted small">${idx+1}</td>
+          <td class="fw-semibold">${tableLabel}</td>
+          <td>${num(r.pg_count)}</td>
+          <td>${num(r.ch_count)}</td>
+          <td>${badge(match)}</td>
+          <td class="text-end">
+            <button class="btn btn-outline-dark btn-sm" onclick="validateOne(${r.table_config_id})">Validate</button>
+          </td>
+        </tr>`;
+    }).join('');
+    tbody.innerHTML = rows || '<tr><td colspan="6" class="text-muted small p-3">No tables found.</td></tr>';
+
+    if (window.initSortableTables) window.initSortableTables();
+
+    document.getElementById('okBadge').style.display = anyMismatch ? 'none' : '';
+    document.getElementById('badBadge').style.display = anyMismatch ? '' : 'none';
+
+  }catch(e){
+    tbody.innerHTML = `<tr><td colspan="6" class="text-danger small p-3">${e.message}</td></tr>`;
+  }
+}
+
+async function validateOne(tableConfigId){
+  const res = await fetch(`/api/validate/table/${tableConfigId}`);
+  const data = await res.json();
+  if (!data.ok){
+    alert(data.error || 'Validation failed');
+    return;
+  }
+  // Refresh view using cached results (single-table validation already saved it)
+  loadCached();
+}
+
+document.getElementById('btnValidateAll')?.addEventListener('click', validateAll);
+document.getElementById('btnClear')?.addEventListener('click', () => {
+  const tbody = document.getElementById('valTbody');
+  if (tbody) tbody.innerHTML = '<tr><td colspan="6" class="text-muted small p-3">Cleared. Click <b>Validate All Tables</b> to reload counts.</td></tr>';
+  document.getElementById('checkedAt').innerText = '—';
+  document.getElementById('okBadge').style.display = 'none';
+  document.getElementById('badBadge').style.display = 'none';
+});
+
+// Auto-load latest saved validation when page opens
+loadCached();
+</script>
+{% endif %}
+{% endblock %}

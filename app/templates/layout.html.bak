@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>PG ? ClickHouse Connector</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+
+  <!-- Local Bootstrap CSS -->
+  <link href="{{ url_for('static', filename='css/bootstrap.min.css') }}" rel="stylesheet">
+  <link href="{{ url_for('static', filename='css/app.css') }}" rel="stylesheet">
+</head>
+<body>
+
+<div class="app-shell">
+
+  <!-- SIDEBAR -->
+  <aside class="app-sidebar text-white">
+    <div class="sidebar-brand">
+      <a href="{{ url_for('main.dashboard') }}" class="brand-link">
+        <span class="brand-dot"></span>
+        <div>
+          <div class="brand-title">PG?CH</div>
+          <div class="brand-sub">Connector</div>
+        </div>
+      </a>
+    </div>
+
+    <div class="sidebar-section">
+      <div class="sidebar-kicker">Operations</div>
+      <nav class="sidebar-nav">
+        <a class="sidebar-link {% if request.path=='/' %}active{% endif %}"
+           href="{{ url_for('main.dashboard') }}">Dashboard</a>
+
+        <a class="sidebar-link {% if request.path.startswith('/connections') %}active{% endif %}"
+           href="{{ url_for('connections.index') }}">Connections</a>
+
+        <a class="sidebar-link {% if request.path.startswith('/monitor') %}active{% endif %}"
+           href="{{ url_for('monitor.index') }}">Live Monitor</a>
+
+        <a class="sidebar-link {% if request.path.startswith('/validation') %}active{% endif %}"
+           href="{{ url_for('validation.index') }}">Validation</a>
+      </nav>
+
+      <div class="sidebar-tip">
+        Open a connection ? Tables ? Discover ? Enable All ? Batches
+      </div>
+    </div>
+
+    <div class="sidebar-footer">
+      <div class="small">Incremental sync enabled</div>
+    </div>
+  </aside>
+
+  <!-- MAIN -->
+  <main class="app-main">
+
+    <header class="app-topbar">
+      <button class="btn btn-outline-dark btn-sm d-lg-none"
+              data-bs-toggle="offcanvas" data-bs-target="#mobileSidebar">?</button>
+      <div class="fw-semibold">Control Panel</div>
+      <div class="topbar-meta d-none d-md-block">
+        SQLite • ClickHouse • Observability
+      </div>
+    </header>
+
+    <section class="app-content container-fluid">
+      {% block content %}{% endblock %}
+    </section>
+
+  </main>
+</div>
+
+<!-- MOBILE SIDEBAR -->
+<div class="offcanvas offcanvas-start text-bg-dark" id="mobileSidebar">
+  <div class="offcanvas-header">
+    <h5>PG?CH Connector</h5>
+    <button class="btn-close btn-close-white" data-bs-dismiss="offcanvas"></button>
+  </div>
+  <div class="offcanvas-body sidebar-nav">
+    <a class="sidebar-link" href="{{ url_for('main.dashboard') }}">Dashboard</a>
+    <a class="sidebar-link" href="{{ url_for('connections.index') }}">Connections</a>
+    <a class="sidebar-link" href="{{ url_for('monitor.index') }}">Live Monitor</a>
+    <a class="sidebar-link" href="{{ url_for('validation.index') }}">Validation</a>
+  </div>
+</div>
+
+<!-- ? LOCAL Bootstrap JS -->
+<script src="{{ url_for('static', filename='js/bootstrap.bundle.min.js') }}"></script>
+</body>
+</html>

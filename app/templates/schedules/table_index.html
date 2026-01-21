@@ -1,0 +1,201 @@
+{% extends "layout.html" %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-2">
+  <div>
+    <h4 class="mb-0">Table Schedules</h4>
+    <div class="text-muted small">Connection: {{ conn.name }}</div>
+  </div>
+  <div class="d-flex gap-2">
+    <a class="btn btn-outline-secondary" href="{{ url_for('schedules.index', conn_id=conn.id) }}">Connection Schedules</a>
+    <a class="btn btn-dark" href="{{ url_for('schedules.table_new', conn_id=conn.id) }}">Add Table Schedule</a>
+  </div>
+</div>
+
+<div class="card shadow-sm mb-3">
+  <div class="card-header d-flex justify-content-between align-items-center">
+    <span>Bulk Actions</span>
+    <span class="text-muted small">Applies to <b>enabled tables</b> only</span>
+  </div>
+  <div class="card-body">
+    <div class="row g-2">
+      <div class="col-lg-5">
+        <form class="d-flex gap-2" method="post" action="{{ url_for('schedules.bulk_apply_nightly', conn_id=conn.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input class="form-control" name="cron_expr" value="30 1 * * *">
+          <select class="form-select" name="mode" style="max-width:170px">
+            <option value="incremental" selected>incremental</option>
+            <option value="initial">initial</option>
+            <option value="cdc">cdc</option>
+          </select>
+          <button class="btn btn-dark">Apply Nightly</button>
+        </form>
+        <div class="form-text">Example: <code>30 1 * * *</code> runs at 01:30 daily.</div>
+      </div>
+
+      <div class="col-lg-4">
+        <form class="d-flex gap-2" method="post" action="{{ url_for('schedules.bulk_apply_window', conn_id=conn.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input class="form-control" name="every_minutes" value="10" style="max-width:120px">
+          <select class="form-select" name="mode" style="max-width:170px">
+            <option value="incremental" selected>incremental</option>
+            <option value="initial">initial</option>
+            <option value="cdc">cdc</option>
+          </select>
+          <button class="btn btn-outline-dark">Only 12AM–6AM</button>
+        </form>
+        <div class="form-text">Creates cron like <code>*/10 0-5 * * *</code>.</div>
+      </div>
+
+      <div class="col-lg-3">
+        <div class="d-flex gap-2">
+          <form class="w-100" method="post" action="{{ url_for('schedules.bulk_set_enabled', conn_id=conn.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="enabled" value="1">
+            <button class="btn btn-outline-success w-100">Enable All</button>
+          </form>
+          <form class="w-100" method="post" action="{{ url_for('schedules.bulk_set_enabled', conn_id=conn.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="enabled" value="0">
+            <button class="btn btn-outline-danger w-100">Disable All</button>
+          </form>
+        </div>
+        <div class="form-text">Bulk enable/disable existing schedules.</div>
+<div class="mt-2">
+  <form method="post" action="{{ url_for('schedules.bulk_clear_schedules', conn_id=conn.id) }}" onsubmit="return confirm('Clear ALL table schedules for this connection?')">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="btn btn-outline-danger btn-sm">Clear All Schedules</button>
+  </form>
+  <form class="mt-2" method="post" action="{{ url_for('schedules.table_kill_all', conn_id=conn.id) }}" onsubmit="return confirm('Terminate all last scheduled jobs for this connection?')">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="btn btn-warning btn-sm">Kill All Running Scheduled Tasks</button>
+  </form>
+</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="alert alert-info">
+  <div class="fw-semibold">Stable Night Scheduling via System Cron</div>
+  <div class="small mt-1">
+    Install this once (runs scheduler tick every minute and enqueues RQ jobs when due):
+    <div class="mt-2"><code>* * * * * cd /opt/pgch_web && /opt/pgch_web/.venv/bin/python cron_tick.py &gt;&gt; /opt/pgch_web/logs/cron_tick.log 2&gt;&amp;1</code></div>
+  </div>
+</div>
+
+<div class="card shadow-sm">
+  <div class="card-header">Schedules</div>
+  <div class="card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-hover mb-0 align-middle js-sortable">
+        <thead class="table-light">
+          <tr>
+            <th style="width:60px" data-nosort="true">S.No</th>
+            <th>Table</th>
+            <th>Cron</th>
+            <th>Mode</th>
+            <th>Enabled</th>
+            <th>Last Enqueued</th>
+            <th>Next Run</th>
+            <th>Last Job</th>
+            <th>Error</th>
+            <th class="text-end">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for t in tables %}
+  {% set sch_list = by_table.get(t.id, []) %}
+  <tr>
+    <td data-serial="true" class="text-muted small">{{ loop.index }}</td>
+    <td class="fw-semibold">{{ t.schema_name }}.{{ t.table_name }}</td>
+    <td>
+      {% if sch_list %}
+        {% for sch in sch_list %}
+          <div class="mb-1"><code>{{ sch.cron_expr }}</code></div>
+        {% endfor %}
+      {% else %}
+        <span class="text-muted">-</span>
+      {% endif %}
+    </td>
+    <td>
+      {% if sch_list %}
+        {% for sch in sch_list %}
+          <div class="mb-1"><span class="badge bg-secondary">{{ sch.mode }}</span></div>
+        {% endfor %}
+      {% else %}
+        <span class="text-muted">-</span>
+      {% endif %}
+    </td>
+    <td>
+      {% if sch_list %}
+        {% for sch in sch_list %}
+          <div class="mb-1">
+            {% if sch.enabled %}<span class="badge bg-success">enabled</span>{% else %}<span class="badge bg-warning text-dark">disabled</span>{% endif %}
+          </div>
+        {% endfor %}
+      {% else %}
+        <span class="text-muted">-</span>
+      {% endif %}
+    </td>
+    <td class="text-muted small">
+      {% if sch_list %}
+        {% for sch in sch_list %}
+          <div class="mb-1">{{ sch.last_enqueued_at if sch.last_enqueued_at else '-' }}</div>
+        {% endfor %}
+      {% else %}-{% endif %}
+    </td>
+    <td class="text-muted small">
+      {% if sch_list %}
+        {% for sch in sch_list %}
+          <div class="mb-1">{{ next_run.get(sch.id) if next_run.get(sch.id) else '-' }}</div>
+        {% endfor %}
+      {% else %}-{% endif %}
+    </td>
+    <td class="text-muted small">
+      {% if sch_list %}
+        {% for sch in sch_list %}
+          <div class="mb-1">{{ sch.last_job_id if sch.last_job_id else '-' }}</div>
+        {% endfor %}
+      {% else %}-{% endif %}
+    </td>
+    <td class="text-danger small">
+      {% if sch_list %}
+        {% for sch in sch_list %}
+          <div class="mb-1">{{ sch.last_error if sch.last_error else '' }}</div>
+        {% endfor %}
+      {% endif %}
+    </td>
+    <td class="text-end">
+      {% if sch_list %}
+        {% for sch in sch_list %}
+          <form class="d-inline" method="post" action="{{ url_for('schedules.table_run_now', schedule_id=sch.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="btn btn-sm btn-outline-primary mb-1" type="submit">Run Now</button></form>
+          {% if sch.last_job_id %}
+          <form class="d-inline" method="post" action="{{ url_for('schedules.table_stop', schedule_id=sch.id) }}" onsubmit="return confirm('Stop running scheduled job for this table?')">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="btn btn-sm btn-outline-warning mb-1" type="submit">Stop</button>
+          </form>
+          {% endif %}
+          <form class="d-inline" method="post" action="{{ url_for('schedules.table_toggle', schedule_id=sch.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="btn btn-sm btn-outline-secondary mb-1" type="submit">{% if sch.enabled %}Disable{% else %}Enable{% endif %}</button>
+          </form>
+          <form class="d-inline" method="post" action="{{ url_for('schedules.table_delete', schedule_id=sch.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="btn btn-sm btn-outline-danger mb-1" type="submit" onclick="return confirm('Delete schedule?')">Delete</button>
+          </form>
+          <div class="mb-2"></div>
+        {% endfor %}
+      {% else %}
+        <span class="text-muted">-</span>
+      {% endif %}
+    </td>
+  </tr>
+{% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

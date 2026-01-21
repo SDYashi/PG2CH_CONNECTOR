@@ -1,0 +1,47 @@
+{% extends "layout.html" %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-2">
+  <div>
+    <h4 class="mb-0">Schedules - {{ conn.name }}</h4>
+    <div class="text-muted small">Worker process must be running.</div>
+  </div>
+  <div class="d-flex gap-2">
+    <a class="btn btn-primary" href="{{ url_for('schedules.new', conn_id=conn.id) }}">+ New schedule</a>
+    <a class="btn btn-outline-primary" href="{{ url_for('tables.index', conn_id=conn.id) }}">Back</a>
+  </div>
+</div>
+
+<div class="card shadow-sm">
+  <div class="table-responsive">
+    <table class="table table-sm mb-0 align-middle js-sortable">
+      <thead class="table-dark">
+        <tr><th style="width:60px" data-nosort="true">S.No</th><th>Name</th><th>Cron</th><th>Enabled</th><th>Only enabled tables</th><th>Parallel</th><th></th></tr>
+      </thead>
+      <tbody>
+        {% for r in rules %}
+        <tr>
+          <td data-serial="true" class="text-muted small">{{ loop.index }}</td>
+          <td>{{ r.name }}</td>
+          <td class="small">{{ r.minute }} {{ r.hour }} {{ r.day_of_month }} {{ r.month }} {{ r.day_of_week }}</td>
+          <td>{% if r.enabled %}<span class="badge bg-success">ON</span>{% else %}<span class="badge bg-secondary">OFF</span>{% endif %}</td>
+          <td>{{ 'Yes' if r.run_enabled_tables_only else 'No' }}</td>
+          <td>{{ r.parallel_jobs or '' }}</td>
+          <td class="text-end d-flex justify-content-end gap-2">
+            <form method="post" action="{{ url_for('schedules.toggle', rule_id=r.id) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button class="btn btn-outline-dark btn-sm">{{ 'Disable' if r.enabled else 'Enable' }}</button>
+            </form>
+            <form method="post" action="{{ url_for('schedules.delete', rule_id=r.id) }}" onsubmit="return confirm('Delete schedule?')">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button class="btn btn-outline-danger btn-sm">Delete</button>
+            </form>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7" class="text-muted">No schedules. Add one.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

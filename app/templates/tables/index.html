@@ -1,0 +1,253 @@
+{% extends "layout.html" %}
+{% block content %}
+{% set job_id = request.args.get('job_id') %}
+{% if job_id %}
+<div class="card shadow-sm mb-3">
+  <div class="card-header d-flex justify-content-between align-items-center">
+    <span>Live Progress</span>
+    <span class="badge bg-dark" id="jobStatus">queued</span>
+  </div>
+  <div class="card-body">
+    <div class="small text-muted mb-2">Job ID: <code>{{ job_id }}</code></div>
+    <div class="progress mb-2" style="height: 18px;">
+      <div class="progress-bar" role="progressbar" style="width:0%" id="jobBar">0%</div>
+    </div>
+    <div class="small" id="jobMsg">Starting…</div>
+    <div class="small text-danger mt-2" id="jobErr" style="display:none;"></div>
+  </div>
+</div>
+<script>
+(async function(){
+  const jobId = "{{ job_id }}";
+  const bar = document.getElementById("jobBar");
+  const msg = document.getElementById("jobMsg");
+  const st = document.getElementById("jobStatus");
+  const err = document.getElementById("jobErr");
+  async function tick(){
+    const res = await fetch(`/api/jobs/${jobId}`);
+    const data = await res.json();
+    if(!data.ok){ msg.textContent = "Job not found"; return; }
+    st.textContent = data.state || 'UNKNOWN';
+    const p = Number(data.progress || 0);
+    bar.style.width = p + "%";
+    bar.textContent = p + "%";
+    msg.textContent = data.message || "";
+    if((data.state || '').toUpperCase() === "FAILURE"){
+      err.style.display = "block";
+      err.textContent = data.error || "failed";
+      return;
+    }
+    if(["SUCCESS","FAILURE","REVOKED"].includes((data.state||"").toUpperCase())){ return; }
+    setTimeout(tick, 1500);
+  }
+  tick();
+})();
+</script>
+{% endif %}
+
+<div class="d-flex justify-content-between align-items-center mb-2">
+  <div>
+    <h4 class="mb-0">Tables - {{ conn.name }}</h4>
+    <div class="text-muted small">Filter:
+      <a href="{{ url_for('tables.index', conn_id=conn.id) }}">All</a> |
+      <a href="{{ url_for('tables.index', conn_id=conn.id, enabled=1) }}">Enabled</a> |
+      <a href="{{ url_for('tables.index', conn_id=conn.id, enabled=0) }}">Disabled</a>
+    </div>
+  </div>
+  <div class="d-flex gap-2">
+    <form method="post" action="{{ url_for('tables.discover', conn_id=conn.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn btn-outline-primary">Discover</button>
+    </form>
+    <form method="post" action="{{ url_for('tables.enable_all', conn_id=conn.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn btn-outline-success">Enable All</button>
+    </form>
+    <form method="post" action="{{ url_for('tables.disable_all', conn_id=conn.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn btn-outline-secondary">Disable All</button>
+    </form>
+
+    <form method="post" action="{{ url_for('tables.stop_all_running', conn_id=conn.id) }}" onsubmit="return confirm('Stop ALL running tasks for this connection?')">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn btn-outline-warning">Stop All Running</button>
+    </form>
+    <a class="btn btn-primary" href="{{ url_for('batches.index', conn_id=conn.id) }}">Run Batches</a>
+  </div>
+</div>
+
+<form class="row g-2 align-items-end mb-2" method="get" action="{{ url_for('tables.index', conn_id=conn.id) }}">
+  <div class="col-md-5">
+    <label class="form-label">Search</label>
+    <input class="form-control" name="q" value="{{ q or '' }}" placeholder="schema.table">
+  </div>
+  <div class="col-md-3">
+    <label class="form-label">Status</label>
+    <select class="form-select" name="status">
+      <option value="" {% if not status %}selected{% endif %}>All</option>
+      {% for s in ['SUCCESS','RUNNING','FAILED','SKIPPED','NEVER'] %}
+      <option value="{{ s }}" {% if status==s %}selected{% endif %}>{{ s }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="col-md-2">
+    <label class="form-label">Enabled</label>
+    <select class="form-select" name="enabled">
+      <option value="" {% if enabled is none %}selected{% endif %}>All</option>
+      <option value="1" {% if enabled=='1' %}selected{% endif %}>Enabled</option>
+      <option value="0" {% if enabled=='0' %}selected{% endif %}>Disabled</option>
+    </select>
+  </div>
+  <div class="col-md-2 d-flex gap-2">
+    <button class="btn btn-outline-dark w-100">Apply</button>
+    <a class="btn btn-outline-secondary w-100" href="{{ url_for('tables.index', conn_id=conn.id) }}">Reset</a>
+  </div>
+</form>
+
+<div class="card shadow-sm mb-3">
+  <div class="card-body d-flex flex-wrap gap-2 align-items-center">
+    {#
+      IMPORTANT:
+      - Avoid nesting <form> tags. The row action buttons (Run/Stop/Enable) are each their own forms.
+      - If the whole table is wrapped in a form, browsers will ignore inner forms and buttons won't work.
+      - We use the HTML "form" attribute on checkboxes to bind them to this single runSelectedForm.
+    #}
+    <form id="runSelectedForm" method="post" action="{{ url_for('tables.run_selected', conn_id=conn.id) }}" class="d-flex flex-wrap gap-2 align-items-center">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <select class="form-select form-select-sm" name="mode" style="max-width:180px">
+        <option value="incremental">incremental</option>
+        <option value="snapshot">snapshot</option>
+        <option value="cdc">cdc</option>
+      </select>
+      <button class="btn btn-sm btn-primary" type="submit">Run Selected</button>
+      <span class="text-muted small">Select rows below then run in chosen mode.</span>
+    </form>
+  </div>
+</div>
+
+<div class="card shadow-sm">
+  <div class="table-responsive">
+<table class="table table-hover table-sm mb-0 align-middle js-sortable">
+      <thead class="table-dark">
+        <tr>
+          <th style="width:60px" data-nosort="true">S.No</th>
+          <th style="width:40px" data-nosort="true">
+            <input type="checkbox" onclick="document.querySelectorAll('input[name=table_ids]').forEach(cb=>cb.checked=this.checked)">
+          </th>
+          <th>Object</th>
+          <th>Table</th>
+          <th>Enabled</th>
+          <th>Status</th>
+          <th>Actions</th>
+          <th>Last ID</th>
+          <th>Inserted last</th>
+          <th>Start</th>
+          <th>End</th>
+          <th>Runtime</th>
+          <th>Error</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for cfg, st in rows %}
+        {% if cfg.object_type!='view' %}
+        <tr>
+          <td data-serial="true">{{ loop.index }}</td>
+          <td>
+            <input class="form-check-input" type="checkbox" name="table_ids" value="{{ cfg.id }}" form="runSelectedForm">
+          </td>
+          <td>{% if cfg.object_type=='view' %}<span class="badge bg-info">view</span>{% else %}<span class="badge bg-secondary">table</span>{% endif %}</td>
+          <td>{{ cfg.schema_name }}.{{ cfg.table_name }}</td>
+          <td>{% if cfg.enabled %}<span class="badge bg-success">ON</span>{% else %}<span class="badge bg-secondary">OFF</span>{% endif %}</td>
+          <td>
+            {% if st %}
+              <span class="badge {% if st.sync_status=='SUCCESS' %}bg-success{% elif st.sync_status=='RUNNING' %}bg-info{% elif st.sync_status=='SKIPPED' %}bg-warning{% else %}bg-danger{% endif %}">{{ st.sync_status }}</span>
+            {% endif %}
+          </td>
+          <td>
+            <div class="d-flex flex-wrap gap-2">
+              <form method="post" action="{{ url_for('tables.run_table', table_id=cfg.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="mode" value="incremental">
+                <button class="btn btn-outline-primary btn-sm">Run Incremental</button>
+              </form>
+              <form method="post" action="{{ url_for('tables.run_table', table_id=cfg.id) }}" onsubmit="return confirm('Initial Run will TRUNCATE destination and reload full data. Continue?')">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="mode" value="initial">
+                <button class="btn btn-outline-danger btn-sm">Initial Run</button>
+              </form>
+              {% if st and st.sync_status=='RUNNING' %}
+              <form method="post" action="{{ url_for('tables.stop_table', table_id=cfg.id) }}" onsubmit="return confirm('Stop running task for this table?')">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button class="btn btn-outline-warning btn-sm">Stop</button>
+              </form>
+              {% endif %}
+            </div>
+          </td>
+          <td>{{ st.last_remote_id if st else 0 }}</td>
+          <td>{{ st.inserted_rows_last_run if st else 0 }}</td>
+          <td class="small">{{ st.last_sync_started|dt if st else '' }}</td>
+          <td class="small">{{ st.last_sync_ended|dt if st else '' }}</td>
+          <td class="small text-muted">
+            {% if st and st.last_sync_started and st.last_sync_ended %}
+              {{ (st.last_sync_ended - st.last_sync_started).total_seconds() | dur }}
+            {% else %}
+              —
+            {% endif %}
+          </td>
+          <td class="small text-danger">{{ (st.last_error[:80] ~ '…') if st and st.last_error and st.last_error|length>80 else (st.last_error if st else '') }}</td>
+          <td class="text-end">
+            <form method="post" action="{{ url_for('tables.toggle', table_id=cfg.id) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button class="btn btn-outline-dark btn-sm">{{ 'Disable' if cfg.enabled else 'Enable' }}</button>
+            </form>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="13" class="text-muted">No tables saved. Click Discover.</td></tr>
+        {% endif %}
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+</div>
+
+<div class="card shadow-sm mt-4">
+  <div class="card-header d-flex justify-content-between align-items-center">
+    <div>
+      <div class="fw-semibold">Views (not synced)</div>
+      <div class="small text-muted">Views are derived objects; this project shows them separately for reference and does not sync them to ClickHouse.</div>
+    </div>
+  </div>
+  <div class="card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-sm align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th style="width:60px">S.No</th>
+            <th>View</th>
+            <th class="text-muted">Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% set v_i = 0 %}
+          {% for cfg, st in rows %}
+            {% if cfg.object_type=='view' %}
+              {% set v_i = v_i + 1 %}
+              <tr>
+                <td>{{ v_i }}</td>
+                <td><span class="badge bg-info me-1">view</span> {{ cfg.schema_name }}.{{ cfg.table_name }}</td>
+                <td><span class="badge bg-secondary">NOT SYNCED</span></td>
+              </tr>
+            {% endif %}
+          {% endfor %}
+          {% if v_i == 0 %}
+            <tr><td colspan="3" class="text-muted small p-3">No views discovered for this connection.</td></tr>
+          {% endif %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+

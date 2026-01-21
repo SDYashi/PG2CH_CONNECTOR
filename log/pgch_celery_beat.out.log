@@ -1,0 +1,110 @@
+celery beat v5.6.2 (recovery) is starting.
+__    -    ... __   -        _
+LocalTime -> 2026-01-12 12:44:41
+Configuration ->
+    . broker -> redis://127.0.0.1:6379/2
+    . loader -> celery.loaders.app.AppLoader
+    . scheduler -> celery.beat.PersistentScheduler
+    . db -> celerybeat-schedule
+    . logfile -> [stderr]@%INFO
+    . maxinterval -> 5.00 minutes (300s)
+celery beat v5.6.2 (recovery) is starting.
+__    -    ... __   -        _
+LocalTime -> 2026-01-12 12:46:15
+Configuration ->
+    . broker -> redis://127.0.0.1:6379/2
+    . loader -> celery.loaders.app.AppLoader
+    . scheduler -> celery.beat.PersistentScheduler
+    . db -> celerybeat-schedule
+    . logfile -> [stderr]@%INFO
+    . maxinterval -> 5.00 minutes (300s)
+celery beat v5.6.2 (recovery) is starting.
+__    -    ... __   -        _
+LocalTime -> 2026-01-12 12:46:21
+Configuration ->
+    . broker -> redis://127.0.0.1:6379/2
+    . loader -> celery.loaders.app.AppLoader
+    . scheduler -> celery.beat.PersistentScheduler
+    . db -> celerybeat-schedule
+    . logfile -> [stderr]@%INFO
+    . maxinterval -> 5.00 minutes (300s)
+celery beat v5.6.2 (recovery) is starting.
+__    -    ... __   -        _
+LocalTime -> 2026-01-12 12:50:20
+Configuration ->
+    . broker -> redis://127.0.0.1:6379/2
+    . loader -> celery.loaders.app.AppLoader
+    . scheduler -> celery.beat.PersistentScheduler
+    . db -> celerybeat-schedule
+    . logfile -> [stderr]@%INFO
+    . maxinterval -> 5.00 minutes (300s)
+celery beat v5.6.2 (recovery) is starting.
+__    -    ... __   -        _
+LocalTime -> 2026-01-13 15:59:03
+Configuration ->
+    . broker -> redis://127.0.0.1:6379/2
+    . loader -> celery.loaders.app.AppLoader
+    . scheduler -> celery.beat.PersistentScheduler
+    . db -> celerybeat-schedule
+    . logfile -> [stderr]@%INFO
+    . maxinterval -> 5.00 minutes (300s)
+celery beat v5.6.2 (recovery) is starting.
+__    -    ... __   -        _
+LocalTime -> 2026-01-14 00:09:21
+Configuration ->
+    . broker -> redis://127.0.0.1:6379/2
+    . loader -> celery.loaders.app.AppLoader
+    . scheduler -> celery.beat.PersistentScheduler
+    . db -> celerybeat-schedule
+    . logfile -> [stderr]@%INFO
+    . maxinterval -> 5.00 minutes (300s)
+celery beat v5.6.2 (recovery) is starting.
+__    -    ... __   -        _
+LocalTime -> 2026-01-14 00:30:37
+Configuration ->
+    . broker -> redis://127.0.0.1:6379/2
+    . loader -> celery.loaders.app.AppLoader
+    . scheduler -> celery.beat.PersistentScheduler
+    . db -> /home/deepak/mybi_project/postgres2clickhouse__connector_webscripts/log/celerybeat-schedule
+    . logfile -> [stderr]@%INFO
+    . maxinterval -> 5.00 minutes (300s)
+celery beat v5.6.2 (recovery) is starting.
+__    -    ... __   -        _
+LocalTime -> 2026-01-14 00:30:50
+Configuration ->
+    . broker -> redis://127.0.0.1:6379/2
+    . loader -> celery.loaders.app.AppLoader
+    . scheduler -> celery.beat.PersistentScheduler
+    . db -> /home/deepak/mybi_project/postgres2clickhouse__connector_webscripts/log/celerybeat-schedule
+    . logfile -> [stderr]@%INFO
+    . maxinterval -> 5.00 minutes (300s)
+celery beat v5.4.0 (opalescent) is starting.
+__    -    ... __   -        _
+LocalTime -> 2026-01-14 14:28:49
+Configuration ->
+    . broker -> redis://127.0.0.1:6379/2
+    . loader -> celery.loaders.app.AppLoader
+    . scheduler -> celery.beat.PersistentScheduler
+    . db -> /home/deepak/mybi_project/postgres2clickhouse__connector_webscripts/log/celerybeat-schedule
+    . logfile -> [stderr]@%INFO
+    . maxinterval -> 5.00 minutes (300s)
+celery beat v5.4.0 (opalescent) is starting.
+__    -    ... __   -        _
+LocalTime -> 2026-01-14 17:07:40
+Configuration ->
+    . broker -> redis://127.0.0.1:6379/2
+    . loader -> celery.loaders.app.AppLoader
+    . scheduler -> celery.beat.PersistentScheduler
+    . db -> /home/deepak/mybi_project/postgres2clickhouse__connector_webscripts/log/celerybeat-schedule
+    . logfile -> [stderr]@%INFO
+    . maxinterval -> 5.00 minutes (300s)
+celery beat v5.4.0 (opalescent) is starting.
+__    -    ... __   -        _
+LocalTime -> 2026-01-21 13:17:43
+Configuration ->
+    . broker -> redis://127.0.0.1:6379/2
+    . loader -> celery.loaders.app.AppLoader
+    . scheduler -> celery.beat.PersistentScheduler
+    . db -> /home/deepak/mybi_project/postgres2clickhouse__connector_webscripts/log/celerybeat-schedule
+    . logfile -> [stderr]@%INFO
+    . maxinterval -> 5.00 minutes (300s)

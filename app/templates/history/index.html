@@ -1,0 +1,105 @@
+{% extends "layout.html" %}
+
+{% block content %}
+<div class="d-flex align-items-center justify-content-between mb-3">
+  <div>
+    <h2 class="mb-0">Action History{% if mode=='mine' %} (My){% else %} (All Users){% endif %}</h2>
+    <div class="text-muted small">Shows recent actions captured per request (method, path, status, time).</div>
+  </div>
+  <div class="d-flex gap-2">
+    {% if mode=='mine' and current_user.is_admin %}
+      <a class="btn btn-outline-secondary" href="{{ url_for('history.all_history') }}">View All</a>
+    {% elif mode=='all' %}
+      <a class="btn btn-outline-secondary" href="{{ url_for('history.index') }}">View Mine</a>
+    {% endif %}
+  </div>
+</div>
+
+{% if mode=='all' %}
+<form method="get" class="card card-body mb-3">
+  <div class="row g-2 align-items-end">
+    <div class="col-md-4">
+      <label class="form-label">Filter by username</label>
+      <input class="form-control" name="username" value="{{ username or '' }}" placeholder="e.g. admin">
+    </div>
+    <div class="col-md-3">
+      <label class="form-label">Per page</label>
+      <select class="form-select" name="per_page">
+        {% for n in [25,50,100,200] %}
+          <option value="{{ n }}" {% if items.per_page==n %}selected{% endif %}>{{ n }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-3">
+      <button class="btn btn-primary">Apply</button>
+      <a class="btn btn-outline-secondary" href="{{ url_for('history.all_history') }}">Reset</a>
+    </div>
+  </div>
+</form>
+{% endif %}
+
+<div class="card shadow-sm">
+  <div class="card-header d-flex justify-content-between align-items-center">
+    <div class="fw-semibold">Recent actions</div>
+    <div class="text-muted small">Page {{ items.page }} of {{ items.pages if items.pages else 1 }}</div>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover mb-0">
+      <thead class="table-light">
+        <tr>
+          <th style="width: 170px;">Time</th>
+          {% if mode=='all' %}<th>User</th>{% endif %}
+          <th>Method</th>
+          <th>Path</th>
+          <th>Status</th>
+          <th style="width: 170px;">IP</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for h in items.items %}
+          <tr>
+            <td class="small">{{ h.created_at|dt }}</td>
+            {% if mode=='all' %}<td><span class="badge bg-light text-dark">{{ h.username }}</span></td>{% endif %}
+            <td><span class="badge bg-secondary">{{ h.method }}</span></td>
+            <td class="small"><code>{{ h.path }}</code></td>
+            <td>
+              {% if h.status_code and h.status_code >= 500 %}
+                <span class="badge bg-danger">{{ h.status_code }}</span>
+              {% elif h.status_code and h.status_code >= 400 %}
+                <span class="badge bg-warning text-dark">{{ h.status_code }}</span>
+              {% else %}
+                <span class="badge bg-success">{{ h.status_code or '-' }}</span>
+              {% endif %}
+            </td>
+            <td class="small">{{ h.ip or '-' }}</td>
+          </tr>
+        {% else %}
+          <tr><td colspan="{{ 6 if mode=='all' else 5 }}" class="text-center text-muted py-4">No history yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="card-footer d-flex justify-content-between">
+    <div class="text-muted small">Showing {{ items.total }} records</div>
+    <nav>
+      {% set uname = username if mode=='all' else None %}
+      <ul class="pagination pagination-sm mb-0">
+        {% if items.has_prev %}
+          <li class="page-item"><a class="page-link" href="{{ url_for(request.endpoint, page=items.prev_num, per_page=items.per_page, username=uname) }}">Prev</a></li>
+        {% else %}
+          <li class="page-item disabled"><span class="page-link">Prev</span></li>
+        {% endif %}
+
+        <li class="page-item disabled"><span class="page-link">{{ items.page }}</span></li>
+
+        {% if items.has_next %}
+          <li class="page-item"><a class="page-link" href="{{ url_for(request.endpoint, page=items.next_num, per_page=items.per_page, username=uname) }}">Next</a></li>
+        {% else %}
+          <li class="page-item disabled"><span class="page-link">Next</span></li>
+        {% endif %}
+      </ul>
+    </nav>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,285 @@
+{% extends "layout.html" %}
+{% block content %}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div>
+    <h4 class="mb-0">Run Queue</h4>
+    <div class="text-muted small">For massive transfers: queue controls + per-connection concurrency</div>
+  </div>
+  <div class="d-flex align-items-center gap-2">
+    <span class="badge text-bg-dark" id="rqEnabled">RUNQUEUE</span>
+    <span class="badge text-bg-primary" id="rqGlobal">running: 0</span>
+    <button class="btn btn-sm btn-outline-dark" id="rqRefresh">Refresh</button>
+  </div>
+</div>
+
+<div class="card shadow-sm border-0">
+  <div class="table-responsive">
+    <table class="table table-sm align-middle mb-0 js-sortable">
+      <thead class="table-light">
+        <tr>
+          <th style="width:60px" data-nosort="true">S.No</th>
+          <th>Connection</th>
+          <th class="text-center">Limit</th>
+          <th class="text-center">Running</th>
+          <th class="text-center">Queued</th>
+          <th class="text-center">State</th>
+          <th class="text-end" style="width: 220px">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for c in conns %}
+        <tr data-conn-id="{{ c.id }}">
+          <td data-serial="true" class="text-muted small">{{ loop.index }}</td>
+          <td class="fw-semibold">{{ c.name }}</td>
+          <td class="text-center"><span class="badge text-bg-secondary">{{ c.parallel_jobs or 1 }}</span></td>
+          <td class="text-center">
+            <button type="button" class="badge text-bg-primary border-0 js-running js-count" title="Click to view running tables" style="cursor:pointer">0</button>
+          </td>
+          <td class="text-center">
+            <button type="button" class="badge text-bg-dark border-0 js-queued js-count" title="Click to view queued tables" style="cursor:pointer">0</button>
+          </td>
+          <td class="text-center"><span class="badge text-bg-success js-paused">ACTIVE</span></td>
+          <td class="text-end">
+            <div class="btn-group btn-group-sm">
+              <a class="btn btn-outline-secondary" href="{{ url_for('tables.index', conn_id=c.id) }}">Tables</a>
+              <button class="btn btn-outline-dark js-toggle">Pause</button>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+        {% if conns|length == 0 %}
+          <tr><td colspan="7" class="text-muted small p-3">No connections yet</td></tr>
+        {% endif %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{# Details panel: click Running/Queued to view tables below #}
+<div class="card shadow-sm border-0 mt-3 d-none" id="rqDetailsCard">
+  <div class="card-header d-flex justify-content-between align-items-center">
+    <div>
+      <span class="fw-semibold" id="rqDetailsTitle">Details</span>
+      <span class="text-muted small ms-2" id="rqDetailsSub">—</span>
+    </div>
+    <div class="d-flex align-items-center gap-2">
+      <span class="badge text-bg-light" id="rqDetailsUpdated">—</span>
+      <button class="btn btn-sm btn-outline-secondary" type="button" id="rqDetailsClose">Close</button>
+    </div>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-sm align-middle mb-0">
+      <thead class="table-light">
+        <tr>
+          <th style="width:60px">S.No</th>
+          <th>Schema</th>
+          <th>Table</th>
+          <th style="width:120px">Mode</th>
+          <th style="width:180px">When</th>
+          <th style="width:140px">State</th>
+          <th class="text-end" style="width:140px">Action</th>
+        </tr>
+      </thead>
+      <tbody id="rqDetailsBody">
+        <tr><td colspan="7" class="text-muted small p-3">Click a Running/Queued count to view items.</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="row g-3 mt-3">
+  <div class="col-lg-6">
+    <div class="card shadow-sm border-0">
+      <div class="card-header">Massive Transfer Tips</div>
+      <div class="card-body small text-muted">
+        <ul class="mb-0">
+          <li>Set <b>Parallel Jobs</b> per connection (Connections → Edit) to control per-connection concurrency.</li>
+          <li>Use smaller <b>Batch Size</b> (e.g., 50k–200k) for huge tables to reduce memory pressure.</li>
+          <li>Prefer <b>Snapshot</b> at night + <b>Incremental</b> during day. Use schedules for automation.</li>
+          <li>If Postgres/ClickHouse is under load, pause a connection queue temporarily.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card shadow-sm border-0">
+      <div class="card-header">Recommended Environment</div>
+      <div class="card-body small">
+        <div class="text-muted mb-2">These are optional; set in your Supervisor <code>environment=</code> block.</div>
+        <pre class="mb-0"><code>PGCH_USE_RUNQUEUE=1
+PGCH_GLOBAL_MAX_RUNNING=16
+# Celery
+CELERYD_CONCURRENCY=8
+CELERY_ACKS_LATE=1</code></pre>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+async function rqFetch() {
+  const res = await fetch('/api/queue/status');
+  return await res.json();
+}
+
+function setBadge(el, txt, cls) {
+  if (!el) return;
+  el.textContent = txt;
+  el.className = 'badge ' + cls;
+}
+
+async function rqRefresh() {
+  try {
+    const data = await rqFetch();
+    const enabledEl = document.getElementById('rqEnabled');
+    const globalEl = document.getElementById('rqGlobal');
+    if (enabledEl) {
+      setBadge(enabledEl, data.enabled ? 'RUNQUEUE ON' : 'RUNQUEUE OFF', data.enabled ? 'text-bg-success' : 'text-bg-secondary');
+    }
+    if (globalEl) {
+      setBadge(globalEl, 'running: ' + String(data.global_running || 0), 'text-bg-primary');
+    }
+
+    const byConn = {};
+    (data.connections || []).forEach(c => { byConn[String(c.connection_id)] = c; });
+
+    document.querySelectorAll('tr[data-conn-id]').forEach(tr => {
+      const id = tr.getAttribute('data-conn-id');
+      const c = byConn[String(id)];
+      if (!c) return;
+      const running = tr.querySelector('.js-running');
+      const queued = tr.querySelector('.js-queued');
+      const paused = tr.querySelector('.js-paused');
+      if (running) running.textContent = String(c.running ?? 0);
+      if (queued) queued.textContent = String(c.queued ?? 0);
+      if (paused) {
+        if (c.paused) {
+          paused.textContent = 'PAUSED';
+          paused.className = 'badge text-bg-warning';
+        } else {
+          paused.textContent = 'ACTIVE';
+          paused.className = 'badge text-bg-success';
+        }
+      }
+      const btn = tr.querySelector('.js-toggle');
+      if (btn) btn.textContent = c.paused ? 'Resume' : 'Pause';
+    });
+  } catch (e) {
+    // ignore
+  }
+}
+
+document.getElementById('rqRefresh')?.addEventListener('click', rqRefresh);
+
+document.querySelectorAll('.js-toggle').forEach(btn => {
+  btn.addEventListener('click', async (ev) => {
+    const tr = ev.target.closest('tr[data-conn-id]');
+    const id = tr.getAttribute('data-conn-id');
+    const pausedNow = (tr.querySelector('.js-paused')?.textContent || '').includes('PAUSED');
+    const paused = !pausedNow;
+    await fetch('/api/queue/pause/' + id, {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({paused: paused ? 1 : 0})
+    });
+    await rqRefresh();
+  });
+});
+
+rqRefresh();
+setInterval(rqRefresh, 3000);
+
+// -----------------------------
+// Details: click running/queued counts to show items
+// -----------------------------
+let rqDetails = { connId: null, status: null, timer: null };
+
+function rqShowDetails(connId, status) {
+  rqDetails.connId = connId;
+  rqDetails.status = status;
+  document.getElementById('rqDetailsCard')?.classList.remove('d-none');
+  rqLoadDetails();
+  // auto refresh every 5s while visible
+  if (rqDetails.timer) clearInterval(rqDetails.timer);
+  rqDetails.timer = setInterval(rqLoadDetails, 5000);
+}
+
+function rqHideDetails() {
+  rqDetails.connId = null;
+  rqDetails.status = null;
+  if (rqDetails.timer) clearInterval(rqDetails.timer);
+  rqDetails.timer = null;
+  document.getElementById('rqDetailsCard')?.classList.add('d-none');
+}
+
+document.getElementById('rqDetailsClose')?.addEventListener('click', rqHideDetails);
+
+async function rqLoadDetails() {
+  if (!rqDetails.connId || !rqDetails.status) return;
+  const connId = rqDetails.connId;
+  const status = rqDetails.status;
+
+  try {
+    const res = await fetch(`/api/queue/details?conn_id=${encodeURIComponent(connId)}&status=${encodeURIComponent(status)}`);
+    const data = await res.json();
+    const title = document.getElementById('rqDetailsTitle');
+    const sub = document.getElementById('rqDetailsSub');
+    const updated = document.getElementById('rqDetailsUpdated');
+    if (title) title.textContent = `${data.connection_name || ('Connection ' + connId)} — ${String(status).toUpperCase()}`;
+    if (sub) sub.textContent = `${data.count || 0} item(s)`;
+    if (updated) updated.textContent = `updated: ${data.updated_at || '—'}`;
+
+    const body = document.getElementById('rqDetailsBody');
+    if (!body) return;
+    const items = data.items || [];
+    if (!items.length) {
+      body.innerHTML = `<tr><td colspan="7" class="text-muted small p-3">No ${status} items.</td></tr>`;
+      return;
+    }
+
+    body.innerHTML = items.map((it, idx) => {
+      const when = it.when || it.ts || '';
+      const st = it.state || '';
+      const mode = it.mode || '';
+      const schema = it.schema || '';
+      const table = it.table || it.label || '';
+      const taskId = it.task_id || '';
+      const stopBtn = (status === 'running' && taskId)
+        ? `<button type="button" class="btn btn-sm btn-outline-danger" onclick="rqStopTask('${taskId}', ${connId})">Stop</button>`
+        : '-';
+      return `
+        <tr>
+          <td class="text-muted small">${idx + 1}</td>
+          <td>${schema}</td>
+          <td class="fw-semibold">${table}</td>
+          <td><span class="badge text-bg-secondary">${mode}</span></td>
+          <td class="text-muted small">${when}</td>
+          <td><span class="badge text-bg-light">${st}</span></td>
+          <td class="text-end">${stopBtn}</td>
+        </tr>
+      `;
+    }).join('');
+  } catch (e) {
+    // ignore
+  }
+}
+
+async function rqStopTask(taskId, connId) {
+  try {
+    // best-effort: stop by connection (kills active + clears markers)
+    await fetch(`/api/stop/connection/${connId}`, { method: 'POST' });
+  } catch (e) {}
+  await rqRefresh();
+  await rqLoadDetails();
+}
+
+// Delegate click handlers for count buttons
+document.querySelectorAll('tr[data-conn-id]').forEach(tr => {
+  const connId = tr.getAttribute('data-conn-id');
+  tr.querySelector('.js-running')?.addEventListener('click', () => rqShowDetails(connId, 'running'));
+  tr.querySelector('.js-queued')?.addEventListener('click', () => rqShowDetails(connId, 'queued'));
+});
+</script>
+
+{% endblock %}

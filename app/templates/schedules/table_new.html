@@ -1,0 +1,51 @@
+{% extends "layout.html" %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-2">
+  <div>
+    <h4 class="mb-0">Add Table Schedule</h4>
+    <div class="text-muted small">Connection: {{ conn.name }}</div>
+  </div>
+  <a class="btn btn-outline-secondary" href="{{ url_for('schedules.table_index', conn_id=conn.id) }}">Back</a>
+</div>
+
+<div class="card shadow-sm">
+  <div class="card-body">
+    <form method="post">
+      {{ form.hidden_tag() }}
+
+      <div class="row g-3">
+        <div class="col-md-7">
+          <label class="form-label">{{ form.table_config_id.label }}</label>
+          {{ form.table_config_id(class="form-select") }}
+        </div>
+
+        <div class="col-md-5">
+          <label class="form-label">{{ form.mode.label }}</label>
+          {{ form.mode(class="form-select") }}
+        </div>
+
+        <div class="col-md-7">
+          <label class="form-label">{{ form.cron_expr.label }}</label>
+          {{ form.cron_expr(class="form-control", placeholder="30 1 * * *") }}
+          <div class="form-text">
+            Examples:
+            <span class="badge bg-light text-dark">30 1 * * *</span> (01:30 daily),
+            <span class="badge bg-light text-dark">*/10 0-5 * * *</span> (every 10 min midnight–5:59),
+            <span class="badge bg-light text-dark">0 2 * * *</span> (02:00 daily)
+          </div>
+        </div>
+
+        <div class="col-md-5 d-flex align-items-center">
+          <div class="form-check mt-4">
+            {{ form.enabled(class="form-check-input") }}
+            <label class="form-check-label">{{ form.enabled.label }}</label>
+          </div>
+        </div>
+      </div>
+
+      <hr>
+      <button class="btn btn-dark">Save</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

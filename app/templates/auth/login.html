@@ -1,0 +1,29 @@
+{% extends "layout.html" %}
+{% block content %}
+<div class="container" style="max-width:520px;">
+  <div class="card shadow-sm mt-5">
+    <div class="card-body p-4">
+      <h4 class="mb-3">Login</h4>
+      <form method="post">
+        {{ form.hidden_tag() }}
+        <div class="mb-3">
+          {{ form.username.label(class="form-label") }}
+          {{ form.username(class="form-control", placeholder="admin") }}
+        </div>
+        <div class="mb-3">
+          {{ form.password.label(class="form-label") }}
+          {{ form.password(class="form-control", placeholder="••••••••") }}
+        </div>
+        <div class="form-check mb-3">
+          {{ form.remember(class="form-check-input") }}
+          {{ form.remember.label(class="form-check-label") }}
+        </div>
+        <button class="btn btn-primary w-100" type="submit">Sign in</button>
+        <div class="text-muted small mt-3">
+          Default admin: <code>admin</code> / <code>admin#123456</code>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
